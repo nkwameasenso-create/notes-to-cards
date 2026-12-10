@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notes to Cards</title>
+<meta name="claude:search" content="A study tool where you paste class notes and Claude turns them into flip flashcards and a multiple-choice quiz with a score. Works like Quizlet or Anki on a single page. Opens with an example set so you can try the cards and quiz right away.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one centered column, notes on top, a card/quiz workspace below, highlighter-yellow accents on a quiet green-grey page. */
+:root{
+  --bg:#f1f5f2; --panel:#ffffff; --ink:#14231f; --muted:#5a6b66; --line:#d3ddd8;
+  --accent:#0f6b5c; --accent-ink:#ffffff; --mark:#f2c14e; --good:#1f7a3d; --bad:#b3372f;
+  --display:"Bricolage Grotesque","Trebuchet MS",sans-serif; --body:"Source Sans 3","Segoe UI",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1815; --panel:#18241f; --ink:#e8f0ec; --muted:#9db0a9; --line:#2d3f38;
+  --accent:#4cc4a8; --accent-ink:#06201a; --mark:#e0b340; --good:#5fcf86; --bad:#ff8a80; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0f1815; --panel:#18241f; --ink:#e8f0ec; --muted:#9db0a9; --line:#2d3f38;
+  --accent:#4cc4a8; --accent-ink:#06201a; --mark:#e0b340; --good:#5fcf86; --bad:#ff8a80; color-scheme:dark;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--body)}
+h1,h2{font-family:var(--display);text-wrap:balance;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:760px;margin:0 auto;padding:28px 16px 56px;display:flex;flex-direction:column;gap:20px}
+header{display:flex;flex-direction:column;gap:6px}
+h1{font-size:2.1rem;line-height:1.1}
+h1 span{background:linear-gradient(transparent 58%,var(--mark) 58%);padding:0 .15em}
+.sub{color:var(--muted);margin:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px}
+label{font-weight:600}
+textarea{width:100%;min-height:150px;resize:vertical;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px}
+button{font:inherit;font-weight:600;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:9px 16px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible,textarea:focus-visible,.card:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.tag{font-size:.85rem;color:var(--muted)}
+.msg{margin:0;font-size:.95rem}
+.msg.err{color:var(--bad)}
+</style>
+<div class="wrap">
+  <header>
+    <h1>Notes to <span>Cards</span></h1>
+    <p class="sub">Paste your class notes. Get flashcards and a quiz to test yourself.</p>
+  </header>
+
+  <section class="panel" aria-label="Your notes">
+    <label for="notes">Your notes</label>
+    <textarea id="notes"></textarea>
+    <div class="row">
+      <button id="make" class="primary" type="button">Make my study set</button>
+      <button id="reset" type="button">Reload example</button>
+      <span id="status" class="tag" role="status"></span>
+    </div>
+    <p id="err" class="msg err" hidden></p>
+  </section>
+</div>
+
+<style>
+.work{display:flex;flex-direction:column;gap:14px}
+.tabs{display:flex;gap:8px}
+.tabs button[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.setname{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.card{min-height:200px;border:2px solid var(--line);border-radius:14px;background:var(--bg);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:24px;cursor:pointer;gap:8px}
+.card .side{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.card .text{font-family:var(--display);font-size:1.4rem;line-height:1.3;text-wrap:balance}
+.card.back{border-color:var(--accent)}
+.progress{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.progress i{display:block;height:100%;background:var(--accent);width:0}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opts button{text-align:left;font-weight:400}
+.opts button.right{border-color:var(--good);background:color-mix(in srgb,var(--good) 16%,var(--panel))}
+.opts button.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 16%,var(--panel))}
+.qtext{font-family:var(--display);font-size:1.25rem;margin:0}
+.why{margin:0;color:var(--muted)}
+.score{font-family:var(--display);font-size:2rem;margin:0}
+</style>
+<div class="wrap" style="padding-top:0">
+  <section class="panel work" aria-label="Study set">
+    <div class="setname"><h2 id="title" style="font-size:1.3rem"></h2><span id="origin" class="tag"></span></div>
+    <div class="tabs" role="tablist">
+      <button id="tab-cards" role="tab" aria-selected="true" type="button">Flashcards</button>
+      <button id="tab-quiz" role="tab" aria-selected="false" type="button">Quiz</button>
+    </div>
+
+    <div id="cards-view" class="work">
+      <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+      <div id="card" class="card" tabindex="0" role="button" aria-label="Flip card">
+        <span id="side" class="side"></span>
+        <span id="ctext" class="text"></span>
+      </div>
+      <div class="row">
+        <button id="prev" type="button">Previous</button>
+        <button id="flip" type="button">Flip</button>
+        <button id="next" type="button">Next</button>
+        <span id="count" class="tag"></span>
+      </div>
+      <p class="tag" style="margin:0">Space or Enter flips the card. Arrow keys move between cards.</p>
+    </div>
+
+    <div id="quiz-view" class="work" hidden>
+      <p id="qcount" class="tag" style="margin:0"></p>
+      <p id="qtext" class="qtext"></p>
+      <div id="opts" class="opts"></div>
+      <p id="why" class="why" hidden></p>
+      <div class="row">
+        <button id="qnext" class="primary" type="button" hidden>Next question</button>
+      </div>
+      <div id="result" hidden>
+        <p id="score" class="score"></p>
+        <button id="retry" type="button">Try the quiz again</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+  var EXAMPLE_NOTES = "Photosynthesis (example notes)\n\nPhotosynthesis turns light energy into chemical energy stored in glucose. It happens in chloroplasts. Chlorophyll, the green pigment, absorbs mostly red and blue light and reflects green.\n\nLight reactions happen in the thylakoid membranes. They split water, release oxygen, and make ATP and NADPH.\n\nThe Calvin cycle happens in the stroma. It uses ATP and NADPH to fix carbon dioxide into sugar.\n\nOverall: 6CO2 + 6H2O + light -> C6H12O6 + 6O2.";
+  var EXAMPLE_SET = {
+    title:"Photosynthesis",
+    cards:[
+      {q:"Where in the cell does photosynthesis happen?",a:"In the chloroplasts."},
+      {q:"Why do leaves look green?",a:"Chlorophyll absorbs mostly red and blue light and reflects green light."},
+      {q:"What do the light reactions produce?",a:"Oxygen (from splitting water), ATP and NADPH."},
+      {q:"Where do the light reactions take place?",a:"In the thylakoid membranes."},
+      {q:"What does the Calvin cycle do?",a:"It uses ATP and NADPH to fix carbon dioxide into sugar."},
+      {q:"Write the overall equation for photosynthesis.",a:"6CO2 + 6H2O + light -> C6H12O6 + 6O2"}
+    ],
+    quiz:[
+      {q:"Which part of a chloroplast holds the Calvin cycle?",options:["Thylakoid membrane","Stroma","Cell wall","Nucleus"],answer:1,why:"The Calvin cycle runs in the stroma, the fluid around the thylakoids."},
+      {q:"Which gas is released when water is split in the light reactions?",options:["Carbon dioxide","Nitrogen","Oxygen","Hydrogen sulfide"],answer:2,why:"Splitting water releases oxygen as a by-product."},
+      {q:"Which colors of light does chlorophyll absorb best?",options:["Green and yellow","Red and blue","Only blue","Only red"],answer:1,why:"Red and blue are absorbed most. Green is reflected, so leaves look green."},
+      {q:"What do ATP and NADPH do in the Calvin cycle?",options:["Provide energy and electrons to make sugar","Store oxygen","Absorb light","Split water"],answer:0,why:"The Calvin cycle spends ATP and NADPH to turn carbon dioxide into sugar."}
+    ]
+  };
+
+  var $ = function(id){return document.getElementById(id)};
+  var set = EXAMPLE_SET, origin = "Example set";
+  var ci = 0, flipped = false, qi = 0, score = 0, answered = false;
+
+  try { var saved = JSON.parse(localStorage.getItem("notes-to-cards") || "null");
+    if (saved && saved.set && saved.set.cards && saved.set.quiz) { set = saved.set; origin = "Your last set"; $("notes").value = saved.notes || ""; }
+  } catch(e){}
+  if (!$("notes").value) $("notes").value = EXAMPLE_NOTES;
+
+  function renderCard(){
+    var c = set.cards[ci];
+    $("card").className = "card" + (flipped ? " back" : "");
+    $("side").textContent = flipped ? "Answer" : "Question";
+    $("ctext").textContent = flipped ? c.a : c.q;
+    $("count").textContent = "Card " + (ci+1) + " of " + set.cards.length;
+    $("bar").style.width = ((ci+1)/set.cards.length*100) + "%";
+  }
+  function goCard(d){ ci = (ci + d + set.cards.length) % set.cards.length; flipped = false; renderCard(); }
+  function flip(){ flipped = !flipped; renderCard(); }
+
+  function renderQuiz(){
+    $("result").hidden = true;
+    var q = set.quiz[qi];
+    answered = false;
+    $("qcount").textContent = "Question " + (qi+1) + " of " + set.quiz.length + "  |  Score " + score;
+    $("qtext").textContent = q.q;
+    $("why").hidden = true; $("qnext").hidden = true;
+    var box = $("opts"); box.textContent = ""; box.hidden = false; $("qtext").hidden = false;
+    q.options.forEach(function(o,i){
+      var b = document.createElement("button"); b.type = "button"; b.textContent = o;
+      b.addEventListener("click", function(){ pick(i); });
+      box.appendChild(b);
+    });
+  }
+  function pick(i){
+    if (answered) return; answered = true;
+    var q = set.quiz[qi], btns = $("opts").children;
+    if (i === q.answer) score++;
+    for (var k=0;k<btns.length;k++){ btns[k].disabled = true;
+      if (k === q.answer) btns[k].className = "right";
+      else if (k === i) btns[k].className = "wrong"; }
+    $("why").textContent = (i === q.answer ? "Correct. " : "Not quite. ") + (q.why || "");
+    $("why").hidden = false;
+    $("qnext").textContent = qi === set.quiz.length-1 ? "See my score" : "Next question";
+    $("qnext").hidden = false;
+    $("qcount").textContent = "Question " + (qi+1) + " of " + set.quiz.length + "  |  Score " + score;
+  }
+  function nextQ(){
+    if (qi < set.quiz.length-1){ qi++; renderQuiz(); return; }
+    $("opts").hidden = true; $("qtext").hidden = true; $("why").hidden = true; $("qnext").hidden = true;
+    $("qcount").textContent = "Quiz finished";
+    var pct = Math.round(score/set.quiz.length*100);
+    $("score").textContent = score + " of " + set.quiz.length + " correct (" + pct + "%)";
+    $("result").hidden = false;
+  }
+  function restartQuiz(){ qi = 0; score = 0; renderQuiz(); }
+
+  function showTab(name){
+    var cards = name === "cards";
+    $("cards-view").hidden = !cards; $("quiz-view").hidden = cards;
+    $("tab-cards").setAttribute("aria-selected", cards); $("tab-quiz").setAttribute("aria-selected", !cards);
+  }
+  function loadSet(s, o){
+    set = s; origin = o; ci = 0; flipped = false;
+    $("title").textContent = set.title || "Study set"; $("origin").textContent = origin;
+    renderCard(); restartQuiz();
+  }
+
+  $("card").addEventListener("click", flip);
+  $("flip").addEventListener("click", flip);
+  $("prev").addEventListener("click", function(){ goCard(-1); });
+  $("next").addEventListener("click", function(){ goCard(1); });
+  $("qnext").addEventListener("click", nextQ);
+  $("retry").addEventListener("click", restartQuiz);
+  $("tab-cards").addEventListener("click", function(){ showTab("cards"); });
+  $("tab-quiz").addEventListener("click", function(){ showTab("quiz"); });
+  $("reset").addEventListener("click", function(){ $("notes").value = EXAMPLE_NOTES; loadSet(EXAMPLE_SET, "Example set"); $("err").hidden = true; });
+  document.addEventListener("keydown", function(e){
+    if (e.target.tagName === "TEXTAREA" || $("cards-view").hidden) return;
+    if (e.key === "ArrowRight") goCard(1);
+    else if (e.key === "ArrowLeft") goCard(-1);
+    else if ((e.key === " " || e.key === "Enter") && e.target.id === "card"){ e.preventDefault(); flip(); }
+  });
+
+  function valid(s){
+    return s && Array.isArray(s.cards) && s.cards.length && Array.isArray(s.quiz) && s.quiz.length &&
+      s.cards.every(function(c){return typeof c.q === "string" && typeof c.a === "string";}) &&
+      s.quiz.every(function(q){return typeof q.q === "string" && Array.isArray(q.options) && q.options.length >= 2 && Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length;});
+  }
+
+  var sampleFn = null;
+  (typeof claude !== "undefined" ? claude.use("sample") : Promise.resolve(null)).then(function(s){ sampleFn = s; if (!s) $("status").textContent = "Claude is not available in this view, so only the example set works."; }).catch(function(){});
+
+  $("make").addEventListener("click", async function(){
+    var notes = $("notes").value.trim();
+    $("err").hidden = true;
+    if (notes.length < 40){ $("err").textContent = "Add a few more sentences of notes first."; $("err").hidden = false; return; }
+    if (!sampleFn){ $("err").textContent = "Claude is not available in this view. Open the page on claude.ai to make your own set."; $("err").hidden = false; return; }
+    $("make").disabled = true; $("status").textContent = "Claude is reading your notes...";
+    var prompt = "You are a study coach. Turn the student's notes into a study set. Use only facts in the notes. " +
+      "Return ONLY JSON with this shape: {\"title\":string,\"cards\":[{\"q\":string,\"a\":string}],\"quiz\":[{\"q\":string,\"options\":[string,string,string,string],\"answer\":number,\"why\":string}]}. " +
+      "Make 6 to 12 cards with short answers, and 5 to 8 quiz questions. 'answer' is the zero-based index of the correct option. Spread the correct answers across positions. 'why' is one sentence.\n\nNOTES:\n" + notes.slice(0, 12000);
+    try {
+      var s = await sampleFn.json(prompt, {modelTier:"default", cache:false});
+      if (!valid(s)) throw new Error("bad shape");
+      loadSet(s, "Made from your notes");
+      try { localStorage.setItem("notes-to-cards", JSON.stringify({notes:notes, set:s})); } catch(e){}
+      showTab("cards"); $("status").textContent = "Done. " + s.cards.length + " cards and " + s.quiz.length + " quiz questions.";
+    } catch(e){
+      $("err").textContent = (e && e.code === "not_granted") ? "Claude access was not allowed. Click the button again and accept the prompt." : "That did not work. Try again, or paste a bit more detailed notes.";
+      $("err").hidden = false; $("status").textContent = "";
+    }
+    $("make").disabled = false;
+  });
+
+  loadSet(set, origin);
+})();
+</script>
+</body>
+</html>
